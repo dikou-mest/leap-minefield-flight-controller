@@ -1,0 +1,48 @@
+# ============================================================
+#  AURIX_workspace_1 —— 工作区根目录 .gitignore
+#  建议仓库根目录：Flight Controller_v2.0/
+#  若在本目录 git init，本文件负责排除工作区级垃圾文件
+# ============================================================
+
+# ---------- Eclipse / AURIX Development Studio 工作区元数据 ----------
+# 约 540 MB，其中 global-build.log 单文件可达 390 MB，
+# 远超 Gitee / GitHub 单文件 100 MB 上限，必须排除
+.metadata/
+.settings/
+.ads/
+
+# ---------- 第三方 SDK 示例工程（非本人代码，不纳入版本控制） ----------
+E02_07_foc_double_driver_demo/
+TC264/
+
+# ---------- 构建产物 ----------
+Debug/
+Release/
+Objects/
+Listings/
+*.elf
+*.hex
+*.map
+*.o
+*.d
+*.a
+*.lst
+*.crf
+*.dep
+*.lnp
+*.axf
+*.sct
+*.pbi
+*.xcl
+
+# ---------- 编译器临时文件与日志 ----------
+llng*
+*.log
+*.bak
+*.bak_*
+*.pdom
+
+# ---------- 系统文件 ----------
+Thumbs.db
+desktop.ini
+*.lnk

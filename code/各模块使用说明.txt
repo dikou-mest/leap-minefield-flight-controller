@@ -1,0 +1,88 @@
+使用nrf24l01函数调用方法:
+int main(void)
+{
+    hal_spi_init();
+    nrf24l01_init();
+
+    NRF24_RX_Mode();
+    while(1)
+    {
+        uint8_t ret = NRF24_RxPacket(data_buf);
+        if (ret == 0)
+        {
+            RxPacket_to_RCData(data_buf, &rcdata);
+            printf("LX:%d LY:%d RX:%d RY:%d B1:%d B2:%d B3:%d B4:%d\r\n",
+                    rcdata.L_X_Value, rcdata.L_Y_Value,
+                    rcdata.R_X_Value, rcdata.R_Y_Value,
+                    rcdata.botton_1, rcdata.botton_2,
+                    rcdata.botton_3, rcdata.botton_4);
+        }
+    }
+}
+
+
+使用imu660a:
+    imu660ra_init();
+    attitude_init_states();
+    定时中断5ms
+        // Bluetooth__Printf("%d, %d, %d, %d, %d, %d\n", imu660ra_gyro_x, imu660ra_gyro_y, imu660ra_gyro_z, imu660ra_acc_x, imu660ra_acc_y, imu660ra_acc_z);
+        // printf("%d, %d, %d, %d, %d, %d\n", imu660ra_gyro_x, imu660ra_gyro_y, imu660ra_gyro_z, imu660ra_acc_x, imu660ra_acc_y, imu660ra_acc_z);
+
+        sensor_imu_t imu = {
+            .accel_x = imu660ra_acc_x,
+            .accel_y = imu660ra_acc_y,
+            .accel_z = imu660ra_acc_z,
+            .gyro_x = imu660ra_gyro_x,
+            .gyro_y = imu660ra_gyro_y,
+            .gyro_z = imu660ra_gyro_z,
+        };
+
+        attitude_t attitude = {
+            .pitch = 0,
+            .roll = 0,
+            .yaw = 0};
+
+        attitude_t attitude_error = {
+            .pitch = 0,
+            .roll = 0,
+            .yaw = 0};
+
+        attitude_t target_attitude = {
+            .pitch = 0,
+            .roll = 0,
+            .yaw = 0};
+
+        quaternion_t target_q = {
+            .q0 = 1.0f, // 单位四元数（初始无旋转）
+            .q1 = 0.0f,
+            .q2 = 0.0f,
+            .q3 = 0.0f};
+
+        quaternion_t q = {
+            .q0 = 0,
+            .q1 = 0,
+            .q2 = 0,
+            .q3 = 0};
+
+        quaternion_t q_error = {
+            .q0 = 0,
+            .q1 = 0,
+            .q2 = 0,
+            .q3 = 0};
+
+        attitude_update_quat_yaw_integrate(&imu, 0.005, 0);
+        target_q = EulerToQuaternion(&target_attitude);
+        quaternion_get(&q);
+        q_error = Get_Quaternion_Error(q, target_q);
+        Quaternion_To_PID_Error(q_error, &attitude_error);
+        printf("%.2f,%.2f,%.2f,%.2f\n", (attitude_error.roll) * 180.0f / PI, (attitude_error.pitch) * 180.0f / PI, attitude_error.yaw * 180.0f / PI, twoKp_local);
+
+        attitude_update_quat_yaw_integrate(&imu, 0.005, 1);
+        attitude_get_euler(&attitude);
+        printf("%.2f,%.2f,%.2f\n", attitude.roll, attitude.pitch, attitude.yaw);
+
+        attitude_update_complementary_euler(&imu, 0.005);
+        attitude_get_euler(&attitude);
+
+        
+
