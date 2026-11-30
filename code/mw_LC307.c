@@ -55,8 +55,9 @@ void Flow_Init(void)
     do
     {
         Cfg = SensorConfig_Init(BF3901_60hz);
-//
+#if !PROTOCOL_UART0_BINARY_EN
         printf("%d\n", Cfg);
+#endif
     } while(Cfg != 0);
 
 //    gpio_set_level(P21_4, 1);

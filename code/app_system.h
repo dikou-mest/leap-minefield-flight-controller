@@ -19,6 +19,11 @@ typedef struct
     uint32_t last_tick;      // 上一时刻系统时钟(用于处理system_getval()返回值中uint32的溢出问题)
     uint32_t buzzer_last_tick;
     uint32_t nrf24l01_last_tick;
+
+    uint8_t  estop_latched;      // 0x05(0x01)软件急停锁存标志(仅0x05(0x00)可解除)
+    uint8_t  tilt_fault;         // 倾角超限故障标志
+    uint8_t  imu_fault;          // IMU初始化或传感器异常标志
+    uint8_t  last_cmd_seq;       // 最近一次接收处理的可靠帧序号(诊断字段)
 } system_status_t;
 
 // 全局系统状态变量

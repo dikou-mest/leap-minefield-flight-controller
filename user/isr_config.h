@@ -58,7 +58,7 @@
 #define CCU6_0_CH1_ISR_PRIORITY 31
 
 #define CCU6_1_CH0_INT_SERVICE  IfxSrc_Tos_cpu0
-#define CCU6_1_CH0_ISR_PRIORITY 32
+#define CCU6_1_CH0_ISR_PRIORITY 2                   // 20ms协议遥测推流设最低优先级，允许2ms运控与串口RX随时抢占
 
 #define CCU6_1_CH1_INT_SERVICE  IfxSrc_Tos_cpu0
 #define CCU6_1_CH1_ISR_PRIORITY 33

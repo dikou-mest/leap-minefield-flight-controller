@@ -34,6 +34,7 @@
 ********************************************************************************************************************/
 
 #include "printf_redirect.h"
+#include "app_config.h"
 
 
 #if PRINTF_OUTPUT_TYPE == 0
@@ -45,9 +46,14 @@
 //-------------------------------------------------------------------------------------------------------------------
 int fputc(int ch, FILE *stream)
 {
+#if PROTOCOL_UART0_BINARY_EN
+    (void)stream;
+    return (ch);
+#else
     uart_write_byte(DEBUG_UART_INDEX, (char)ch);
 
     return (ch);
+#endif
 }
 #else
 //-------------------------------------------------------------------------------------------------------------------
@@ -71,7 +77,12 @@ int _write(int fd, char *buf, int len)
 int fgetc(FILE *f)
 {
 #if PRINTF_OUTPUT_TYPE == 0
+#if PROTOCOL_UART0_BINARY_EN
+    (void)f;
+    return -1;
+#else
     return uart_read_byte(DEBUG_UART_INDEX);
+#endif
 #else
     uint8 buf;
     wifi_spi_read_buffer(&buf, 1);

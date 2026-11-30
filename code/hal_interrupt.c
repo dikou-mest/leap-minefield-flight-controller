@@ -51,7 +51,11 @@ void CC60_Pit_Ch0_Callback(void)
     if(KEY_LONG_PRESS == key_get_state(KEY_1))
     {
         key_clear_state(KEY_1);
-        if(throttle_Flag == 0)
+        if(throttle_Flag == 0 &&
+           g_sys_status.estop_latched == 0 &&
+           g_sys_status.imu_fault == 0 &&
+           g_sys_status.tilt_fault == 0 &&
+           g_sys_status.state != SYS_STATE_ERROR)
         {
             PID_Flag = 1;
         }
@@ -60,10 +64,23 @@ void CC60_Pit_Ch0_Callback(void)
     {
         key_clear_state(KEY_2);
 
-        if(PID_Flag == 1 && throttle_Flag == 0)
+        if(PID_Flag == 1 &&
+           throttle_Flag == 0 &&
+           g_sys_status.estop_latched == 0 &&
+           g_sys_status.imu_fault == 0 &&
+           g_sys_status.tilt_fault == 0 &&
+           g_sys_status.state != SYS_STATE_ERROR)
         {
             throttle_Flag = 1;
         }
+    }
+
+    if(g_sys_status.estop_latched || g_sys_status.imu_fault ||
+       g_sys_status.tilt_fault || g_sys_status.state == SYS_STATE_ERROR)
+    {
+        PID_Flag = 0;
+        throttle_Flag = 0;
+        base_throttle = 0;
     }
 
     control_flag_state();
@@ -93,10 +110,12 @@ void CC60_Pit_Ch0_Callback(void)
 
     control_update_rate_loop(&target_rate, &gyro_rate, &roll_out, &pitch_out, &yaw_out, 0.002);
 
-    if(PID_Flag)
+    if(PID_Flag &&
+       g_sys_status.estop_latched == 0 &&
+       g_sys_status.imu_fault == 0 &&
+       g_sys_status.tilt_fault == 0 &&
+       g_sys_status.state != SYS_STATE_ERROR)
     {
-//        motor_control_stop();
-
         control_motor_mixer(base_throttle, roll_out, pitch_out, yaw_out, height_out, &motor_speed);
         motor_control_pwm(motor_speed);
     }
@@ -104,7 +123,9 @@ void CC60_Pit_Ch0_Callback(void)
     {
         motor_control_stop();
         all_pid_reset();
+        PID_Flag = 0;
         throttle_Flag = 0;
+        base_throttle = 0;
     }
 
 }

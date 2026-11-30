@@ -404,7 +404,7 @@ float FF_pos_y = 0, FF_pos_x = 0;
 
 /*
  * @brief 光流控制环
- * 输入目标角速度与当前速度，输出目标角度
+ * 输入目标速度与当前速度，输出目标角度
  */
 void control_update_flow_loop(Flow_t *flow, attitude_t *Target, float dt)
 {
@@ -620,16 +620,20 @@ void control_attitude(RC_DataTypeDef *rc, attitude_t *target_attitude)
     // printf("%f,%f,%f,%f\n", target_attitude->roll, target_attitude->pitch, target_attitude->yaw, g_control_sys.altitude_base_throttle);
 }
 
-// 怠速状态
+// 怠速/停机状态
 void motor_control_stop(void)
 {
-//    printf("SET-DUTY,3000,3000,0,0");
-//    Bluetooth_Printf("SET-DUTY,3000,3000,0,0");
+    motor_speed.motor1 = 0.0f;
+    motor_speed.motor2 = 0.0f;
+    motor_speed.motor3 = 0.0f;
+    motor_speed.motor4 = 0.0f;
 
+#if (!PROTOCOL_ENABLE || FC_LEGACY_SMALL_DRIVER_EN)
     pwm_set_duty(PWMA, 650);
     pwm_set_duty(PWMB, 650);
     pwm_set_duty(PWMC, 650);
     pwm_set_duty(PWMD, 650);
+#endif
 }
 
 /**
@@ -715,11 +719,13 @@ void motor_to_pwm(motor_speed_t motor_speed, motor_pwm_t *motor_pwm)
 
 void motor_control_pwm(motor_speed_t motor_speed)
 {
-//    motor_to_pwm(motor_speed, &motor_pwm);
-//    printf("SET-DUTY,%d,%d",(int16)(motor_speed.motor1 * 10.0f), (int16)(motor_speed.motor2 * 10.0f));
-//    Bluetooth_Printf("SET-DUTY,%d,%d",(int16)(motor_speed.motor3 * 10.0f), (int16)(motor_speed.motor4 * 10.0f));
+#if (!PROTOCOL_ENABLE || FC_LEGACY_SMALL_DRIVER_EN)
     small_driver_set_duty_l((int16)(motor_speed.motor3 * 10.0f), (int16)(motor_speed.motor4 * 10.0f));
     small_driver_set_duty_r((int16)(motor_speed.motor1 * 10.0f), (int16)(motor_speed.motor2 * 10.0f));
+#else
+    /* 协议启用且停用旧版 7B 直发时，四路目标占空比由 CCU61_CH0 50Hz 打包为 0x12 经网关转 0x20 控制电调 */
+    (void)motor_speed;
+#endif
 
 //    pwm_set_duty(PWMA, motor_pwm.motor1_pwm);
 //    pwm_set_duty(PWMB, motor_pwm.motor2_pwm);

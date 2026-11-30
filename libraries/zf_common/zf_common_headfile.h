@@ -132,6 +132,7 @@ typedef volatile float vfloat;
 #include "hal_buzzer.h"
 #include "hal_motor.h"
 #include "hal_interrupt.h"
+#include "hal_protocol.h"
 #include "hal_can.h"
 #include "hal_nrf24l01.h"
 #include "mw_nrf24l01.h"

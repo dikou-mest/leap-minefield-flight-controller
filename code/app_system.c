@@ -25,12 +25,18 @@ void system_init(void)
     // 锟斤拷始锟斤拷系统状态
     g_sys_status.state = SYS_STATE_INIT;
     g_sys_status.tick = system_getval_ms();
+    g_sys_status.estop_latched = 0;
+    g_sys_status.tilt_fault = 0;
+    g_sys_status.imu_fault = 0;
+    g_sys_status.last_cmd_seq = 0;
 
     // 锟斤拷始锟斤拷系统时锟斤拷
     clock_init();
 
+#if !PROTOCOL_UART0_BINARY_EN
     // 默锟较碉拷锟皆达拷锟节筹拷始锟斤拷(锟斤拷锟斤拷0)
     debug_init();
+#endif
 
     // 锟斤拷时锟斤拷锟斤拷锟斤拷
     system_start();
@@ -43,19 +49,19 @@ void system_init(void)
 //    printf("Initializing sensors...\r\n");
     uint8_t ret = imu660ra_init();
     IMU_Check(Gyro_err);
+    // 锟斤拷态锟斤拷锟斤拷锟姐法锟斤拷始锟斤拷
+    attitude_init_states();
+    // 锟斤拷锟斤拷系统锟斤拷始锟斤拷(pid锟斤拷始锟斤拷)
+    control_init();
     if (ret)
     {
+        g_sys_status.imu_fault = 1;
         system_set_state(SYS_STATE_ERROR);
+#if PROTOCOL_ENABLE
+        hal_protocol_init();
+#endif
         return;
     }
-
-    // 锟斤拷态锟斤拷锟斤拷锟姐法锟斤拷始锟斤拷
-//    printf("Initializing attitude estimator...\r\n");
-    attitude_init_states();
-
-    // 锟斤拷锟斤拷系统锟斤拷始锟斤拷(pid锟斤拷始锟斤拷)
-//    printf("Initializing control system...\r\n");
-    control_init();
 
     // nrf24l01锟斤拷始锟斤拷
     // printf("Initializing nrf24l01...\r\n");
@@ -63,6 +69,9 @@ void system_init(void)
     if (!ret)
     {
         system_set_state(SYS_STATE_ERROR);
+#if PROTOCOL_ENABLE
+        hal_protocol_init();
+#endif
         return;
     }
     // 锟斤拷锟斤拷nrf24l01为锟斤拷锟斤拷模式
@@ -73,7 +82,9 @@ void system_init(void)
 
     key_init(20);
 
+#if (!PROTOCOL_ENABLE || (PROTOCOL_UART_PORT != PROTOCOL_UART_PORT_1))
     Uart_init();
+#endif
 
     //TOF锟斤拷始锟斤拷
     dl1b_init();
@@ -84,7 +95,13 @@ void system_init(void)
 
     // 锟斤拷锟斤拷锟斤拷始锟斤拷
 //    printf("Initializing wireless communication...\r\n");
+#if (!PROTOCOL_ENABLE || (PROTOCOL_UART_PORT != PROTOCOL_UART_PORT_2))
     bluetooth_ch9141_init();
+#endif
+
+#if PROTOCOL_ENABLE
+    hal_protocol_init();
+#endif
 
     // Power on into READY, which is the flight path: it reads the RC receiver
     // and drives target_attitude. Send "TEST" over the bluetooth UART to drop
@@ -108,14 +125,31 @@ uint32 fifo_flag;               //锟斤拷锟斤拷锟斤拷锟秸憋拷志位
 char uart_get_data[10];         //锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷
 uint32 uart_flag;               //锟斤拷锟斤拷锟斤拷锟秸憋拷志位
 
+static uint8_t system_check_tilt_fault(const attitude_t *att)
+{
+    if (att->pitch > 45.0f || att->pitch < -45.0f ||
+        att->roll > 45.0f || att->roll < -45.0f)
+    {
+        g_sys_status.tilt_fault = 1;
+        PID_Flag = 0;
+        throttle_Flag = 0;
+        base_throttle = 0.0f;
+        motor_control_stop();
+        motor_stop_all();
+        system_set_state(SYS_STATE_ERROR);
+        return 1;
+    }
+    return 0;
+}
+
 void system_update(void) // 未锟接高度伙拷
 {
     // ==================== 锟街诧拷锟斤拷锟斤拷锟斤拷锟斤拷 ====================
     uint8_t nrf_ret;
     RC_DataTypeDef rcdata = {0};   // zero-init: READY reads it before the first RC packet
-    Tof_DataTypeDef tofdata;
-    uint16_t high;
-    attitude_t current_attitude;
+    Tof_DataTypeDef tofdata = {0};
+    uint16_t high = 0;
+    attitude_t current_attitude = {0};
     // ==================== 锟街诧拷锟斤拷锟斤拷锟斤拷锟斤拷 ====================
     // printf("state:%d\r\n", system_get_state());
 
@@ -129,6 +163,10 @@ void system_update(void) // 未锟接高度伙拷
     }
 
     g_sys_status.last_tick = g_sys_status.tick;
+
+#if PROTOCOL_ENABLE
+    hal_protocol_poll_rx();
+#endif
 
     mode_change_buzzer(g_sys_status.state);
 
@@ -170,6 +208,7 @@ void system_update(void) // 未锟接高度伙拷
         // adc锟斤拷锟揭诧拷锟斤拷诖舜锟斤拷锟斤拷锟斤拷锟窖癸拷锟斤拷停锟斤拷锟斤拷锟斤拷SYS_STATE_ERROR
 
         // 锟斤拷锟皆碉拷锟斤拷锟斤拷锟皆硷拷妫�
+#if (!PROTOCOL_ENABLE || (PROTOCOL_UART_PORT != PROTOCOL_UART_PORT_2))
         fifo_flag = bluetooth_data_get(fifo_get_data);
 
         if(fifo_flag)
@@ -220,13 +259,17 @@ void system_update(void) // 未锟接高度伙拷
 //            Bluetooth_Printf("%d\n", Test_Flag);
 //            Bluetooth_Printf("A:%d, B:%d, C:%d, D:%d\n", Test_PWMA, Test_PWMB, Test_PWMC, Test_PWMD);
         }
+#endif
 
 //        motor_control_stop();
 
         system_delay_ms(5);
 
 
-        if (rcdata.L_Y_Value >= 253) //  锟斤拷锟斤拷1锟斤拷锟斤拷锟叫伙拷状态(锟斤拷锟斤拷锟斤拷锟剿伙拷锟斤拷锟�),锟斤拷锟斤拷L_Y_Value锟斤拷锟斤拷锟斤拷值锟洁反锟斤拷锟斤拷为锟斤拷锟斤拷全锟斤拷要锟斤拷锟斤拷锟斤拷锟斤拷锟绞憋拷锟斤拷锟斤拷锟斤拷锟�
+        if (rcdata.L_Y_Value >= 253 &&
+            g_sys_status.estop_latched == 0 &&
+            g_sys_status.imu_fault == 0 &&
+            g_sys_status.tilt_fault == 0)
             if (rcdata.botton_1 == 1)
                 system_set_state(SYS_STATE_FLYING);
         break;
@@ -264,10 +307,10 @@ void system_update(void) // 未锟接高度伙拷
         }
 
         // 锟斤拷枪锟斤拷锟�
-        if (current_attitude.pitch > 45.0f || current_attitude.pitch < -45.0f || current_attitude.roll > 45.0f || current_attitude.roll < -45.0f)
-            system_set_state(SYS_STATE_ERROR);
+        if (system_check_tilt_fault(&current_attitude))
+            break;
 
-        //  锟斤拷锟斤拷状态 - 遥锟截讹拷失锟斤拷一锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷压锟斤拷锟斤拷
+        //  失控保护
         if (g_sys_status.tick - g_sys_status.nrf24l01_last_tick > 7000 || rcdata.botton_3 == 1) //  锟斤拷锟斤拷5s未锟斤拷锟秸碉拷锟斤拷锟斤拷
         {
             system_set_state(SYS_STATE_LANDING);
@@ -276,38 +319,49 @@ void system_update(void) // 未锟接高度伙拷
         break;
 
     case SYS_STATE_LANDING:
-        // 锟斤拷锟斤拷陆锟斤拷锟教硷拷interrupt.c锟斤拷
-//        attitude_get_euler(&current_attitude); //  实时锟斤拷锟斤拷锟斤拷嘶锟斤拷嵌锟�
-        if (Tof_GetData(&tofdata) == 0)        //  实时锟斤拷锟斤拷锟斤拷嘶锟斤拷叨锟�
+        attitude_get_euler(&current_attitude);
+        if (Tof_GetData(&tofdata) == 0)
             high = tofdata.dist;
-        // 锟斤拷枪锟斤拷锟�
-        if (current_attitude.pitch > 45.0f || current_attitude.pitch < -45.0f || current_attitude.roll > 45.0f || current_attitude.roll < -45.0f)
-            system_set_state(SYS_STATE_ERROR);
+        if (system_check_tilt_fault(&current_attitude))
+            break;
         if (high < 120)
             system_set_state(SYS_STATE_READY); //  锟斤拷锟斤拷锟缴癸拷
         break;
 
     case SYS_STATE_ERROR:
-        // 锟斤拷锟斤拷状态锟斤拷锟斤拷锟斤拷停止,只锟斤拷锟斤拷锟斤拷锟街讹拷锟斤拷位锟斤拷锟斤拷
+        PID_Flag = 0;
+        throttle_Flag = 0;
+        base_throttle = 0.0f;
+        motor_control_stop();
         motor_stop_all();
         break;
 
     case SYS_STATE_DEBUG:
-        // 锟斤拷锟斤拷锟斤拷
+#if (!PROTOCOL_ENABLE || (PROTOCOL_UART_PORT != PROTOCOL_UART_PORT_2))
         fifo_flag = bluetooth_data_get(fifo_get_data);
 //        uart_flag = uart_data_get(uart_get_data);
         if(fifo_flag)
         {
-            // 锟斤拷锟斤拷PID锟斤拷锟斤拷
             if(memcmp(fifo_get_data, "PID", 3) == 0)
             {
-                PID_Flag ^= 1;
-                Bluetooth_Printf("PID Opened.");
+                if (g_sys_status.estop_latched == 0 &&
+                    g_sys_status.imu_fault == 0 &&
+                    g_sys_status.tilt_fault == 0)
+                {
+                    PID_Flag ^= 1;
+                    Bluetooth_Printf("PID Opened.");
+                }
+                else
+                {
+                    PID_Flag = 0;
+                }
             }
-            // 锟斤拷锟斤拷锟斤拷锟斤拷
             else if(memcmp(fifo_get_data, "Go", 2) == 0)
             {
-                if(PID_Flag == 1)
+                if(PID_Flag == 1 &&
+                   g_sys_status.estop_latched == 0 &&
+                   g_sys_status.imu_fault == 0 &&
+                   g_sys_status.tilt_fault == 0)
                 {
                     throttle_Flag = 1;
                     Bluetooth_Printf("Ready to go!");
@@ -335,6 +389,7 @@ void system_update(void) // 未锟接高度伙拷
 //                                  g_control_sys.pid_roll_rate.kd);
             }
         }
+#endif
 
 
 //        if(KEY_LONG_PRESS == key_get_state(KEY_1))
@@ -470,7 +525,9 @@ void system_set_state(sys_state_t new_state)
     if (g_sys_status.state == new_state)
         return;
 
+#if !PROTOCOL_UART0_BINARY_EN
     printf("System state transition: %d -> %d\r\n", g_sys_status.state, new_state);
+#endif
 
     g_sys_status.state = new_state;
 }

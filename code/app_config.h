@@ -64,4 +64,30 @@
 #define DEBUG_ENABLE (1)
 #define DEBUG_VERBOSE (1)
 
+// ==================== 通信协议配置 (comm_hub V1.1) ====================
+// 1: 启用 0xAA 0x55 二进制通信协议; 0: 退回旧版独立调试模式
+#ifndef PROTOCOL_ENABLE
+#define PROTOCOL_ENABLE                 (1)
+#endif
+
+// 协议物理串口选择（可在 UART_0 / UART_1 / UART_2 间切换）
+#define PROTOCOL_UART_PORT_0            (0)
+#define PROTOCOL_UART_PORT_1            (1)
+#define PROTOCOL_UART_PORT_2            (2)
+#ifndef PROTOCOL_UART_PORT
+#define PROTOCOL_UART_PORT              (PROTOCOL_UART_PORT_0)
+#endif
+#define PROTOCOL_UART_BAUDRATE          (921600)
+
+// 1: 保留旧版 small_driver 7B(0xA5 0x01)及 PWM650 输出; 0: 停用旧电调直发，统一走 0x12->网关->0x20
+#ifndef FC_LEGACY_SMALL_DRIVER_EN
+#define FC_LEGACY_SMALL_DRIVER_EN       (0)
+#endif
+
+#if (PROTOCOL_ENABLE && (PROTOCOL_UART_PORT == PROTOCOL_UART_PORT_0))
+#define PROTOCOL_UART0_BINARY_EN        (1)
+#else
+#define PROTOCOL_UART0_BINARY_EN        (0)
+#endif
+
 #endif

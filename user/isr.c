@@ -58,6 +58,9 @@ IFX_INTERRUPT(cc61_pit_ch0_isr, 0, CCU6_1_CH0_ISR_PRIORITY)
 {
     interrupt_global_enable(0); // 开启中断嵌套
     pit_clear_flag(CCU61_CH0);
+#if PROTOCOL_ENABLE
+    hal_protocol_pit_callback();
+#endif
 }
 
 IFX_INTERRUPT(cc61_pit_ch1_isr, 0, CCU6_1_CH1_ISR_PRIORITY)
@@ -171,6 +174,9 @@ IFX_INTERRUPT(uart0_rx_isr, 0, UART0_RX_INT_PRIO)
 {
     interrupt_global_enable(0); // 开启中断嵌套
 
+#if (PROTOCOL_ENABLE && (PROTOCOL_UART_PORT == PROTOCOL_UART_PORT_0))
+    hal_protocol_uart_rx_irq_handler();
+#else
     // vofa+调参
     //  char i = 0;
     //  static char k = 0;
@@ -190,6 +196,7 @@ IFX_INTERRUPT(uart0_rx_isr, 0, UART0_RX_INT_PRIO)
     // #if DEBUG_UART_USE_INTERRUPT                        // 如果开启 debug 串口中断
     //         debug_interrupr_handler();                  // 调用 debug 串口接收处理函数 数据会被 debug 环形缓冲区读取
     // #endif                                              // 如果修改了 DEBUG_UART_INDEX 那这段代码需要放到对应的串口中断去
+#endif
 }
 
 // 串口1默认连接到摄像头配置串口
@@ -200,7 +207,11 @@ IFX_INTERRUPT(uart1_tx_isr, 0, UART1_TX_INT_PRIO)
 IFX_INTERRUPT(uart1_rx_isr, 0, UART1_RX_INT_PRIO)
 {
     interrupt_global_enable(0); // 开启中断嵌套
+#if (PROTOCOL_ENABLE && (PROTOCOL_UART_PORT == PROTOCOL_UART_PORT_1))
+    hal_protocol_uart_rx_irq_handler();
+#else
     UART1_Rx_Callback();
+#endif
 //    camera_uart_handler_1();    // 摄像头参数配置统一回调函数
 }
 
@@ -213,7 +224,11 @@ IFX_INTERRUPT(uart2_tx_isr, 0, UART2_TX_INT_PRIO)
 IFX_INTERRUPT(uart2_rx_isr, 0, UART2_RX_INT_PRIO) //  开启蓝牙接收中断
 {
     interrupt_global_enable(0);     // 开启中断嵌套
+#if (PROTOCOL_ENABLE && (PROTOCOL_UART_PORT == PROTOCOL_UART_PORT_2))
+    hal_protocol_uart_rx_irq_handler();
+#else
     wireless_module_uart_handler(); // 无线模块统一回调函数
+#endif
 }
 // 串口3默认连接到GPS定位模块
 IFX_INTERRUPT(uart3_tx_isr, 0, UART3_TX_INT_PRIO)
